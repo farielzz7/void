@@ -1,0 +1,16 @@
+.git
+.gitignore
+node_modules
+npm-debug.log
+vendor
+.env
+.env.backup
+.phpunit.result.cache
+docker-compose.override.yml
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*
+*.DS_Store
+Thumbs.db
