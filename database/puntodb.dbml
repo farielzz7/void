@@ -1,0 +1,678 @@
+// ============================================================================
+// SaaS POS Multiplataforma & Modular - DBML Schema (v2 - Corregido y Optimizado)
+// Cambios vs v1: precios por sucursal, folio único, turno único por caja,
+// módulo de compras/proveedores, estado de mesa, dispositivos POS,
+// índices de reportes, unicidad de SKU/código de barras, tipos unificados.
+// ============================================================================
+
+// ──────────────── AUTENTICACIÓN, EMPRESAS Y ACCESO ────────────────
+
+Table businesses {
+  id integer [pk, increment]
+  nombre varchar [not null]
+  razon_social varchar
+  rfc_tax_id varchar
+  tipo_negocio varchar [not null] // 'retail', 'restaurante', 'farmacia', 'servicios', 'mixto'
+  moneda char(3) [not null, default: 'MXN']
+  configuracion_json json         // Feature flags y preferencias
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table sucursales {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  nombre varchar [not null]
+  direccion text
+  telefono varchar
+  es_matriz boolean [not null, default: false]
+  es_activa boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (id_business) [name: 'ix_sucursal_business']
+  }
+}
+
+Table users {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  id_sucursal integer [ref: > sucursales.id] // Sucursal asignada por defecto (opcional)
+  nombre varchar [not null]
+  email varchar [not null]
+  password varchar [not null]
+  pin_acceso varchar                         // Hash de PIN de 4-6 dígitos para cajeros
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    // Un mismo correo puede administrar más de un negocio en el SaaS,
+    // pero debe ser único dentro de cada negocio.
+    (id_business, email) [unique, name: 'ux_user_business_email']
+  }
+}
+
+Table dispositivos_pos {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_caja integer [ref: > cajas.id]          // Caja por defecto asignada al dispositivo (opcional)
+  dispositivo_uuid varchar [not null]
+  nombre varchar                             // 'Terminal Mostrador 1', 'Tablet Mesero 2'
+  tipo varchar                                // 'desktop', 'android', 'ios', 'web'
+  ultima_sincronizacion timestamp
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+
+  Indexes {
+    (dispositivo_uuid) [unique, name: 'ux_dispositivo_uuid']
+    (id_sucursal) [name: 'ix_dispositivo_sucursal']
+  }
+}
+
+Table sesiones {
+  id integer [pk, increment]
+  id_usuario integer [not null, ref: > users.id]
+  id_dispositivo integer [ref: > dispositivos_pos.id]
+  token varchar [not null]
+  ip varchar
+  navegador varchar
+  sistema_operativo varchar                  // 'Windows', 'Android', 'iOS', 'Web'
+  fecha_inicio timestamp
+  fecha_expiracion timestamp
+
+  Indexes {
+    (id_usuario) [name: 'ix_sesion_usuario']
+    (token) [unique, name: 'ux_sesion_token']
+  }
+}
+
+Table roles {
+  id integer [pk, increment]
+  nombre varchar [not null]
+  clave_rol varchar [unique, not null]       // 'superadmin', 'dueno', 'gerente', 'cajero', 'mesero', 'cocina'
+}
+
+Table permisos {
+  id integer [pk, increment]
+  nombre varchar [not null]
+  clave_permiso varchar [unique, not null]   // 'pos.vender', 'pos.cancelar', 'caja.corte', 'inventario.ajustar'
+}
+
+Table rol_permiso {
+  id integer [pk, increment]
+  id_rol integer [not null, ref: > roles.id]
+  id_permiso integer [not null, ref: > permisos.id]
+
+  Indexes {
+    (id_rol, id_permiso) [unique, name: 'ux_rol_permiso']
+  }
+}
+
+Table usuario_rol {
+  id integer [pk, increment]
+  id_usuario integer [not null, ref: > users.id]
+  id_rol integer [not null, ref: > roles.id]
+
+  Indexes {
+    (id_usuario, id_rol) [unique, name: 'ux_usuario_rol']
+  }
+}
+
+// ──────────────── SUSCRIPCIONES Y LÍMITE POR MORA (5 DÍAS) ────────────────
+
+Table planes_suscripcion {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'Básico (1 caja)', 'Pro (Multi-sucursal)', 'Enterprise Gastro'
+  precio decimal(10,2) [not null]
+  moneda char(3) [not null, default: 'MXN']
+  duracion_dias integer [not null]           // 30, 365
+  limite_sucursales integer [not null, default: 1]
+  limite_cajas integer [not null, default: 1]
+  limite_usuarios integer [not null, default: 2]
+  modulos_habilitados json                   // ["inventario_avanzado", "kds", "lotes_caducidad", "mesas"]
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table estados_suscripcion {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'activa', 'periodo_gracia', 'limitada', 'cancelada', 'inactiva'
+  permite_operar boolean [not null, default: true]
+  permite_solo_lectura boolean [not null, default: false]
+  descripcion text
+
+  Note: 'El estado periodo_gracia da 5 días de tolerancia; luego transiciona a limitada (solo lectura de reportes)'
+}
+
+Table origenes_renovacion {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'manual', 'stripe_auto', 'openpay_auto', 'transferencia'
+}
+
+Table suscripciones {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  id_plan integer [not null, ref: > planes_suscripcion.id]
+  id_estado integer [not null, ref: > estados_suscripcion.id]
+  id_origen_renovacion integer [ref: > origenes_renovacion.id]
+
+  fecha_inicio datetime [not null]
+  fecha_vencimiento datetime [not null]
+  fecha_limite_gracia datetime [not null]    // fecha_vencimiento + 5 días (límite estricto de bloqueo)
+
+  renovacion_automatica boolean [not null, default: false]
+  notas text
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (id_business) [name: 'ix_subs_business']
+    (id_estado) [name: 'ix_subs_estado']
+    (fecha_vencimiento) [name: 'ix_subs_vence']
+    (fecha_limite_gracia) [name: 'ix_subs_gracia']
+  }
+}
+
+Table suscripcion_eventos {
+  id integer [pk, increment]
+  id_suscripcion integer [not null, ref: > suscripciones.id]
+  tipo_evento varchar [not null]             // 'creada', 'renovada', 'entra_en_gracia', 'limitada_por_mora', 'cancelada'
+  detalle json
+  created_at timestamp
+
+  Indexes {
+    (id_suscripcion, created_at) [name: 'ix_subs_evento_fecha']
+  }
+}
+
+Table motivos_cancelacion {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]
+  descripcion text
+}
+
+Table cancelaciones_suscripcion {
+  id integer [pk, increment]
+  id_suscripcion integer [not null, ref: > suscripciones.id]
+  id_motivo integer [ref: > motivos_cancelacion.id]
+  fecha_solicitud datetime [not null]
+  fecha_efectiva datetime
+  detalle text
+  actor varchar                              // 'cliente', 'soporte', 'sistema_mora'
+  created_at timestamp
+}
+
+// ──────────────── PAGOS DE SUSCRIPCIONES Y FACTURACIÓN SAAS ────────────────
+
+Table metodos_pago_saas {
+  id integer [pk, increment]
+  nombre varchar [not null]                  // 'tarjeta_credito', 'transferencia_spei', 'oxxo'
+}
+
+Table pagos_suscripcion {
+  id integer [pk, increment]
+  id_suscripcion integer [not null, ref: > suscripciones.id]
+  id_metodo_pago integer [not null, ref: > metodos_pago_saas.id]
+  monto decimal(10,2) [not null]
+  moneda char(3) [not null, default: 'MXN']
+  estado varchar [not null]                  // 'completado', 'pendiente', 'fallido', 'reembolsado'
+  referencia_pasarela varchar                // ID de cargo Stripe/Openpay
+  fecha_pago timestamp
+  created_at timestamp
+
+  Indexes {
+    (id_suscripcion) [name: 'ix_pago_subs']
+  }
+}
+
+Table facturas_saas {
+  id integer [pk, increment]
+  id_pago_suscripcion integer [not null, ref: > pagos_suscripcion.id]
+  uuid_fiscal varchar [unique]               // Folio Fiscal SAT
+  rfc_emisor varchar
+  rfc_receptor varchar
+  subtotal decimal(10,2)
+  iva decimal(10,2)
+  total decimal(10,2)
+  url_pdf varchar
+  url_xml varchar
+  fecha_timbrado timestamp
+}
+
+// ──────────────── CATÁLOGO Y PRODUCTOS DEL NEGOCIO (POS) ────────────────
+
+Table categorias {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  id_padre integer [ref: > categorias.id]
+  nombre varchar [not null]
+  color_hex varchar(7) [default: '#1E293B']
+  icono varchar
+  es_activa boolean [not null, default: true]
+
+  Indexes {
+    (id_business) [name: 'ix_categoria_business']
+  }
+}
+
+Table unidades_medida {
+  id integer [pk, increment]
+  nombre varchar [not null]                  // 'Pieza', 'Kilogramo', 'Litro', 'Servicio'
+  clave_sat varchar                          // 'H87', 'KGM', 'LTR'
+  abreviatura varchar(10) [not null]         // 'pza', 'kg', 'lt'
+}
+
+Table productos {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  id_categoria integer [ref: > categorias.id]
+  id_unidad integer [not null, ref: > unidades_medida.id]
+  nombre varchar [not null]
+  descripcion text
+  es_inventariable boolean [not null, default: true]
+  es_receta boolean [not null, default: false] // Rest/Cafetería: se descuenta por insumos
+  tasa_iva decimal(5,4) [not null, default: 0.1600]
+  tasa_ieps decimal(5,4) [not null, default: 0.0000]
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (id_business, nombre) [name: 'ix_prod_business_nombre']
+    (id_categoria) [name: 'ix_prod_categoria']
+  }
+}
+
+Table variantes_producto {
+  id integer [pk, increment]
+  id_producto integer [not null, ref: > productos.id]
+  nombre_variante varchar [not null, default: 'Estándar'] // 'Chica', 'Grande', '600ml'
+  sku varchar
+  codigo_barras varchar
+  precio_costo decimal(12,4) [not null, default: 0.0000]
+  precio_venta decimal(12,4) [not null, default: 0.0000] // Precio sugerido/default; el real por sucursal vive en precios_sucursal
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (codigo_barras) [unique, name: 'ux_variante_barcode']
+    (sku) [unique, name: 'ux_variante_sku']
+    (id_producto) [name: 'ix_variante_producto']
+  }
+}
+
+// Lista de precios por sucursal: permite precios distintos por zona/sucursal
+// sin duplicar el catálogo. Si una variante no tiene registro aquí, se usa
+// variantes_producto.precio_venta como fallback.
+Table precios_sucursal {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_variante integer [not null, ref: > variantes_producto.id]
+  precio_venta decimal(12,4) [not null]
+  vigente_desde timestamp [not null]
+  created_at timestamp
+
+  Indexes {
+    (id_sucursal, id_variante) [unique, name: 'ux_precio_sucursal_variante']
+  }
+}
+
+// ──────────────── VERTICALES: RESTAURANTE, FARMACIA Y RECETAS ────────────────
+
+// Modificadores para Restaurantes / Cafés
+Table grupos_modificadores {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  nombre varchar [not null]                  // 'Tipo de leche', 'Término de la carne', 'Extras'
+  es_obligatorio boolean [not null, default: false]
+  min_seleccion integer [default: 0]
+  max_seleccion integer [default: 1]
+}
+
+Table opciones_modificador {
+  id integer [pk, increment]
+  id_grupo integer [not null, ref: > grupos_modificadores.id]
+  nombre varchar [not null]                  // 'Deslactosada', 'Almendra', 'Extra Queso'
+  precio_adicional decimal(10,2) [not null, default: 0.00]
+
+  Indexes {
+    (id_grupo) [name: 'ix_opcion_grupo']
+  }
+}
+
+Table producto_grupo_modificador {
+  id integer [pk, increment]
+  id_producto integer [not null, ref: > productos.id]
+  id_grupo integer [not null, ref: > grupos_modificadores.id]
+
+  Indexes {
+    (id_producto, id_grupo) [unique, name: 'ux_producto_grupo_mod']
+  }
+}
+
+// Recetas e Insumos (Gastro y Manufactura)
+Table recetas_insumos {
+  id integer [pk, increment]
+  id_producto_elaborado integer [not null, ref: > productos.id]
+  id_variante_insumo integer [not null, ref: > variantes_producto.id]
+  cantidad_utilizada decimal(12,4) [not null] // Ej. 0.2500 (kg de carne por hamburguesa)
+
+  Indexes {
+    (id_producto_elaborado) [name: 'ix_receta_producto']
+  }
+}
+
+// Lotes y Caducidad para Farmacias y Perecederos
+Table lotes_caducidad {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_variante integer [not null, ref: > variantes_producto.id]
+  numero_lote varchar [not null]
+  fecha_caducidad date [not null]
+  stock_actual decimal(12,4) [not null, default: 0.0000]
+  created_at timestamp
+
+  Note: 'stock_sucursal.stock_actual debe ser igual a la suma de lotes_caducidad.stock_actual cuando el producto maneja lotes. Mantener esta invariante vía trigger o en la capa de aplicación.'
+
+  Indexes {
+    (id_sucursal, id_variante, fecha_caducidad) [name: 'ix_lote_caducidad']
+  }
+}
+
+// ──────────────── COMPRAS Y PROVEEDORES ────────────────
+
+Table proveedores {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  nombre varchar [not null]
+  razon_social varchar
+  rfc varchar
+  telefono varchar
+  email varchar
+  dias_credito integer [default: 0]
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+
+  Indexes {
+    (id_business) [name: 'ix_proveedor_business']
+  }
+}
+
+Table estados_orden_compra {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'borrador', 'enviada', 'parcial', 'recibida', 'cancelada'
+}
+
+Table ordenes_compra {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  id_sucursal integer [not null, ref: > sucursales.id] // Sucursal destino del stock
+  id_proveedor integer [not null, ref: > proveedores.id]
+  id_estado integer [not null, ref: > estados_orden_compra.id]
+  id_usuario integer [not null, ref: > users.id]
+  folio varchar [not null]
+  subtotal decimal(12,2) [not null, default: 0.00]
+  impuestos decimal(12,2) [not null, default: 0.00]
+  total decimal(12,2) [not null, default: 0.00]
+  fecha_esperada date
+  fecha_recepcion timestamp
+  notas text
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (id_sucursal, folio) [unique, name: 'ux_orden_compra_folio']
+    (id_proveedor) [name: 'ix_orden_compra_proveedor']
+    (id_estado) [name: 'ix_orden_compra_estado']
+  }
+}
+
+Table ordenes_compra_detalle {
+  id integer [pk, increment]
+  id_orden_compra integer [not null, ref: > ordenes_compra.id]
+  id_variante integer [not null, ref: > variantes_producto.id]
+  cantidad_pedida decimal(12,4) [not null]
+  cantidad_recibida decimal(12,4) [not null, default: 0.0000]
+  precio_costo_unitario decimal(12,4) [not null]
+  subtotal decimal(12,2) [not null]
+
+  Indexes {
+    (id_orden_compra) [name: 'ix_detalle_orden_compra']
+  }
+}
+
+// ──────────────── INVENTARIO Y STOCK ────────────────
+
+Table stock_sucursal {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_variante integer [not null, ref: > variantes_producto.id]
+  stock_actual decimal(12,4) [not null, default: 0.0000]
+  stock_minimo decimal(12,4) [default: 5.0000]
+  stock_maximo decimal(12,4)
+
+  Indexes {
+    (id_sucursal, id_variante) [unique, name: 'ux_stock_sucursal_var']
+  }
+}
+
+Table tipos_movimiento_inventario {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'venta', 'compra', 'ajuste_merma', 'ajuste_sobrante', 'traspaso_entrada', 'traspaso_salida'
+  afecta_positivo boolean [not null]
+}
+
+Table movimientos_inventario {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_variante integer [not null, ref: > variantes_producto.id]
+  id_tipo_movimiento integer [not null, ref: > tipos_movimiento_inventario.id]
+  id_usuario integer [ref: > users.id]
+  cantidad decimal(12,4) [not null]
+  saldo_resultante decimal(12,4) [not null]
+  referencia_origen varchar                  // ID Venta, ID Orden de Compra o Folio Traspaso
+  motivo text
+  created_at timestamp
+
+  Indexes {
+    // Consulta más frecuente del sistema: kardex por sucursal+variante ordenado por fecha
+    (id_sucursal, id_variante, created_at) [name: 'ix_kardex']
+    (id_tipo_movimiento) [name: 'ix_movimiento_tipo']
+  }
+}
+
+// ──────────────── CLIENTES Y CUENTAS POR COBRAR (FIAR) ────────────────
+
+Table clientes {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  nombre varchar [not null]
+  telefono varchar
+  email varchar
+  rfc varchar
+  direccion text
+  limite_credito decimal(12,2) [default: 0.00]
+  saldo_deudor_actual decimal(12,2) [default: 0.00]
+  es_activo boolean [not null, default: true]
+  created_at timestamp
+
+  Indexes {
+    (id_business) [name: 'ix_cliente_business']
+    (telefono) [name: 'ix_cliente_telefono']
+  }
+}
+
+Table abonos_credito_cliente {
+  id integer [pk, increment]
+  id_cliente integer [not null, ref: > clientes.id]
+  id_usuario integer [not null, ref: > users.id]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  monto decimal(12,2) [not null]
+  saldo_anterior decimal(12,2) [not null]
+  saldo_nuevo decimal(12,2) [not null]
+  notas text
+  created_at timestamp
+
+  Indexes {
+    (id_cliente, created_at) [name: 'ix_abono_cliente_fecha']
+  }
+}
+
+// ──────────────── OPERACIÓN TRANSACCIONAL DE CAJA Y VENTAS ────────────────
+
+Table cajas {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  nombre varchar [not null]                  // 'Caja Mostrador 1', 'Comandero Terraza'
+  es_activa boolean [not null, default: true]
+
+  Indexes {
+    (id_sucursal) [name: 'ix_caja_sucursal']
+  }
+}
+
+Table turnos_caja {
+  id integer [pk, increment]
+  id_caja integer [not null, ref: > cajas.id]
+  id_usuario integer [not null, ref: > users.id]
+  monto_apertura decimal(12,2) [not null]
+  monto_cierre_declarado decimal(12,2)
+  monto_cierre_calculado decimal(12,2)
+  diferencia decimal(12,2)
+  estado varchar [not null, default: 'abierto'] // 'abierto', 'cerrado'
+  fecha_apertura timestamp [not null]
+  fecha_cierre timestamp
+
+  Note: 'Debe existir a nivel de motor de BD un índice único parcial que impida más de un turno "abierto" por caja simultáneamente. Ejemplo Postgres: CREATE UNIQUE INDEX ux_turno_unico_abierto ON turnos_caja(id_caja) WHERE estado = \'abierto\';'
+
+  Indexes {
+    (id_caja, estado) [name: 'ix_turno_caja_estado']
+    (id_usuario) [name: 'ix_turno_usuario']
+  }
+}
+
+Table estados_mesa {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'libre', 'ocupada', 'en_cuenta', 'reservada'
+}
+
+Table mesas_areas {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_estado integer [not null, ref: > estados_mesa.id, default: 1] // Desnormalizado: evita JOIN contra ordenes en el mapa de mesas
+  area varchar [not null]                    // 'Planta Baja', 'Terraza', 'Barra'
+  nombre_identificador varchar [not null]    // 'Mesa 1', 'Mesa 2'
+  es_activa boolean [not null, default: true]
+
+  Indexes {
+    (id_sucursal, id_estado) [name: 'ix_mesa_sucursal_estado']
+  }
+}
+
+Table estados_orden {
+  id integer [pk, increment]
+  nombre varchar [not null, unique]          // 'abierta', 'en_cocina', 'completada', 'cancelada'
+}
+
+Table series_folio {
+  id integer [pk, increment]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_caja integer [ref: > cajas.id]
+  prefijo varchar [not null, default: 'TIK'] // 'TIK', 'FAC'
+  consecutivo_actual integer [not null, default: 0]
+
+  Note: 'El folio se genera server-side al confirmar sincronización, no en el dispositivo offline, para evitar colisiones entre terminales.'
+
+  Indexes {
+    (id_sucursal, id_caja, prefijo) [unique, name: 'ux_serie_folio']
+  }
+}
+
+Table ordenes {
+  id integer [pk, increment]
+  id_business integer [not null, ref: > businesses.id]
+  id_sucursal integer [not null, ref: > sucursales.id]
+  id_turno_caja integer [ref: > turnos_caja.id]
+  id_dispositivo integer [ref: > dispositivos_pos.id]
+  id_usuario integer [not null, ref: > users.id]
+  id_cliente integer [ref: > clientes.id]
+  id_mesa integer [ref: > mesas_areas.id]    // Solo gastro
+  id_estado integer [not null, ref: > estados_orden.id]
+
+  folio varchar [not null]                   // Folio visible ticket (ej. 'TIK-1049')
+  tipo_servicio varchar [not null]           // 'mostrador', 'para_llevar', 'mesa', 'delivery'
+
+  subtotal decimal(12,2) [not null]
+  descuento decimal(12,2) [default: 0.00]
+  impuestos decimal(12,2) [not null]
+  propina decimal(12,2) [default: 0.00]
+  total decimal(12,2) [not null]
+
+  // Resiliencia Offline
+  uuid_local varchar [unique]                // Generado en app/desktop antes de sincronizar
+  sincronizado boolean [not null, default: true]
+
+  created_at timestamp
+  updated_at timestamp
+
+  Indexes {
+    (id_sucursal, folio) [unique, name: 'ux_orden_folio']
+    (uuid_local) [name: 'ix_orden_uuid_local']
+    // Reportes/dashboards y cortes por sucursal y rango de fecha (consulta diaria más común)
+    (id_sucursal, created_at) [name: 'ix_orden_sucursal_fecha']
+    (id_turno_caja) [name: 'ix_orden_turno']
+    (id_cliente) [name: 'ix_orden_cliente']
+  }
+}
+
+Table orden_detalles {
+  id integer [pk, increment]
+  id_orden integer [not null, ref: > ordenes.id]
+  id_variante integer [not null, ref: > variantes_producto.id]
+  cantidad decimal(12,4) [not null]
+  precio_costo_congelado decimal(12,4) [not null] // Para utilidad histórica exacta
+  precio_unitario_venta decimal(12,2) [not null]
+  descuento decimal(12,2) [default: 0.00]
+  subtotal decimal(12,2) [not null]
+  notas varchar                              // 'Sin cebolla', 'Término medio'
+
+  Indexes {
+    (id_orden) [name: 'ix_detalle_orden']
+    (id_variante) [name: 'ix_detalle_variante']
+  }
+}
+
+Table orden_detalle_modificadores {
+  id integer [pk, increment]
+  id_orden_detalle integer [not null, ref: > orden_detalles.id]
+  id_opcion_modificador integer [not null, ref: > opciones_modificador.id]
+  precio_cobrado decimal(10,2) [not null]
+
+  Indexes {
+    (id_orden_detalle) [name: 'ix_detalle_mod_orden_detalle']
+  }
+}
+
+Table metodos_pago_pos {
+  id integer [pk, increment]
+  nombre varchar [not null]                  // 'efectivo', 'tarjeta_debito', 'tarjeta_credito', 'transferencia', 'credito_fiar'
+}
+
+Table pagos_orden {
+  id integer [pk, increment]
+  id_orden integer [not null, ref: > ordenes.id]
+  id_metodo_pago integer [not null, ref: > metodos_pago_pos.id]
+  monto decimal(12,2) [not null]
+  monto_recibido decimal(12,2) [not null]    // Para calcular cambio en efectivo
+  cambio_entregado decimal(12,2) [default: 0.00]
+  referencia_voucher varchar
+  created_at timestamp
+
+  Indexes {
+    (id_orden) [name: 'ix_pago_orden']
+  }
+}
