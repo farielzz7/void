@@ -88,7 +88,7 @@ Route::prefix('v1')->group(function () {
     // Órdenes y Sincronización Offline POS
     Route::post('ordenes/{id}/completar', [OrdenController::class, 'update']);
     Route::post('ordenes/{id}/cancelar', [OrdenController::class, 'update']);
-    Route::post('ordenes/sincronizar', [OrdenController::class, 'store']);
+    Route::post('ordenes/sincronizar', [\App\Http\Controllers\Api\SyncController::class, 'syncOrdenes']);
 
     // Inventarios y Kardex
     Route::post('stock-sucursal/ajustar', [MovimientoInventarioController::class, 'store']);

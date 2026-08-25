@@ -6,9 +6,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use App\Traits\BelongsToBusiness;
 
 class GrupoModificador extends Model
 {
+    use BelongsToBusiness;
+
     protected $table = 'grupos_modificadores';
 
     public $timestamps = false;
