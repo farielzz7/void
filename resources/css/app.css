@@ -6,6 +6,299 @@
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    --color-void-dark: #07060c;
+    --color-void-card: #110e1c;
+    --color-void-elevated: #181427;
+    --color-void-surface: #1e1932;
+    --color-neon-purple: #a855f7;
+    --color-neon-violet: #9333ea;
+    --color-neon-magenta: #d946ef;
+    --color-neon-glow: #c084fc;
+}
+
+:root {
+    --bg-void: #07060c;
+    --bg-surface: #100d1c;
+    --bg-elevated: #171329;
+    --bg-card: rgba(18, 14, 30, 0.85);
+    --border-subtle: rgba(168, 85, 247, 0.16);
+    --border-bright: rgba(168, 85, 247, 0.45);
+    --border-active: #c084fc;
+    --primary-neon: #a855f7;
+    --primary-glow: #c084fc;
+    --purple-gradient: linear-gradient(135deg, #9333ea 0%, #7c3aed 50%, #6366f1 100%);
+    --neon-glow-shadow: 0 0 25px rgba(168, 85, 247, 0.35), 0 0 50px rgba(147, 51, 234, 0.15);
+    --card-glow-hover: 0 10px 30px -10px rgba(168, 85, 247, 0.3);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #0a0813;
+}
+::-webkit-scrollbar-thumb {
+    background: #2b2244;
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #9333ea;
+}
+
+/* Base Body Styles */
+body {
+    background-color: var(--bg-void);
+    color: #f1f5f9;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    min-height: 100vh;
+    background-image: 
+        radial-gradient(circle at 15% 10%, rgba(147, 51, 234, 0.12) 0%, transparent 40%),
+        radial-gradient(circle at 85% 90%, rgba(192, 132, 252, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.04) 0%, transparent 60%);
+    background-attachment: fixed;
+}
+
+/* Glassmorphism & Neon Card Utilities */
+.glass-panel {
+    background: var(--bg-card);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--border-subtle);
+}
+
+.glass-panel-elevated {
+    background: rgba(26, 20, 44, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border-bright);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
+
+.glass-input {
+    background: rgba(14, 11, 23, 0.8);
+    border: 1px solid rgba(168, 85, 247, 0.2);
+    color: #ffffff;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.glass-input:focus {
+    border-color: #c084fc;
+    box-shadow: 0 0 15px rgba(168, 85, 247, 0.35);
+    outline: none;
+}
+
+.neon-glow-btn {
+    background: var(--purple-gradient);
+    box-shadow: 0 0 20px rgba(147, 51, 234, 0.45);
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.neon-glow-btn:hover {
+    box-shadow: 0 0 30px rgba(192, 132, 252, 0.65), 0 0 60px rgba(147, 51, 234, 0.3);
+    transform: translateY(-1.5px);
+}
+
+.neon-glow-btn:active {
+    transform: translateY(0.5px);
+}
+
+.neon-glow-btn::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: linear-gradient(
+        60deg,
+        transparent,
+        rgba(255, 255, 255, 0.2),
+        transparent
+    );
+    transform: rotate(25deg) translateY(-100%);
+    transition: transform 0.6s ease;
+}
+
+.neon-glow-btn:hover::after {
+    transform: rotate(25deg) translateY(100%);
+}
+
+/* Product Card Interactive FX */
+.pos-product-card {
+    transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    cursor: pointer;
+    position: relative;
+}
+
+.pos-product-card:hover {
+    transform: translateY(-4px) scale(1.015);
+    border-color: rgba(192, 132, 252, 0.45);
+    box-shadow: var(--card-glow-hover);
+}
+
+.pos-product-card:active {
+    transform: scale(0.97);
+}
+
+/* Animations */
+@keyframes float {
+    0%, 100% {
+        transform: translateY(0px) rotate(0deg);
+    }
+    50% {
+        transform: translateY(-8px) rotate(1.5deg);
+    }
+}
+
+@keyframes shadowPulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 0.5;
+    }
+    50% {
+        transform: scale(0.85);
+        opacity: 0.25;
+    }
+}
+
+@keyframes pulseGlow {
+    0%, 100% {
+        box-shadow: 0 0 15px rgba(168, 85, 247, 0.4);
+    }
+    50% {
+        box-shadow: 0 0 30px rgba(217, 70, 239, 0.7);
+    }
+}
+
+@keyframes cartItemIn {
+    from {
+        opacity: 0;
+        transform: translateX(20px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes receiptFeed {
+    from {
+        opacity: 0;
+        transform: translateY(-30px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes radarSweep {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+.animate-float {
+    animation: float 3.5s ease-in-out infinite;
+}
+
+.animate-shadow-pulse {
+    animation: shadowPulse 3.5s ease-in-out infinite;
+}
+
+.animate-pulse-glow {
+    animation: pulseGlow 2.5s infinite;
+}
+
+.animate-cart-item {
+    animation: cartItemIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-receipt {
+    animation: receiptFeed 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Mascot Eye Tracking Container */
+.mascot-eye {
+    transition: transform 0.08s ease-out;
+}
+
+/* Confetti Canvas Layer */
+#confetti-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 9999;
+}
+
+/* Category Tab Active Glow */
+.category-tab-active {
+    background: linear-gradient(135deg, rgba(147, 51, 234, 0.9), rgba(124, 58, 237, 0.8));
+    color: #ffffff;
+    box-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+    border-color: rgba(192, 132, 252, 0.8) !important;
+}
+
+/* Table Badge Indicator */
+.table-status-free {
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
+    color: #34d399;
+}
+.table-status-busy {
+    background: rgba(168, 85, 247, 0.18);
+    border-color: rgba(168, 85, 247, 0.6);
+    box-shadow: 0 0 15px rgba(168, 85, 247, 0.25);
+    color: #e879f9;
+}
+.table-status-billing {
+    background: rgba(245, 158, 11, 0.15);
+    border-color: rgba(245, 158, 11, 0.5);
+    color: #fbbf24;
+}
+
+/* Modal Transitions */
+.modal-backdrop {
+    background: rgba(4, 3, 8, 0.85);
+    backdrop-filter: blur(8px);
+}
+
+/* Thermal POS Ticket Styling (Print Ready) */
+.thermal-ticket {
+    font-family: 'Courier New', Courier, monospace;
+    background-color: #ffffff;
+    color: #000000;
+    box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+    #printable-receipt, #printable-receipt * {
+        visibility: visible;
+    }
+    #printable-receipt {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        margin: 0;
+        padding: 4mm;
+        font-size: 11px;
+        color: #000000 !important;
+        background: #ffffff !important;
+    }
 }

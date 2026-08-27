@@ -1,3 +1,5 @@
+name: void
+
 services:
   # PHP-FPM Application
   app:
@@ -17,6 +19,7 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
       - CACHE_DRIVER=redis
+      - CACHE_STORE=redis
       - QUEUE_CONNECTION=redis
       - SESSION_DRIVER=redis
     depends_on:
@@ -40,6 +43,22 @@ services:
     networks:
       - laravel_network
 
+
+  phpmyadmin:
+    image: phpmyadmin:5
+    container_name: laravel_phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "${PHPMYADMIN_PORT:-8081}:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - laravel_network
 
   # Redis Cache
   redis:

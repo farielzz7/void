@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="100%" height="100%">
+  <defs>
+    <!-- Background glow -->
+    <radialGradient id="purpleAura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.6"/>
+      <stop offset="60%" stop-color="#7c3aed" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#4f46e5" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Mascot rim lighting -->
+    <radialGradient id="rimGlow" cx="65%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#2a2438"/>
+      <stop offset="60%" stop-color="#120f1a"/>
+      <stop offset="85%" stop-color="#1a122e"/>
+      <stop offset="96%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#e879f9"/>
+    </radialGradient>
+
+    <!-- Eye 3D glossy gradient -->
+    <linearGradient id="eyeGloss" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="70%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#cbd5e1"/>
+    </linearGradient>
+
+    <!-- Pupil deep gradient -->
+    <radialGradient id="pupilGrad" cx="35%" cy="35%" r="60%">
+      <stop offset="0%" stop-color="#1e1b2e"/>
+      <stop offset="80%" stop-color="#0a0812"/>
+      <stop offset="100%" stop-color="#000000"/>
+    </radialGradient>
+
+    <!-- Drop shadow -->
+    <filter id="fuzzyGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+
+    <radialGradient id="bottomShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.5"/>
+      <stop offset="40%" stop-color="#000000" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Ambient purple glow behind -->
+  <circle cx="250" cy="240" r="210" fill="url(#purpleAura)" />
+
+  <!-- Ground floating shadow -->
+  <ellipse cx="250" cy="455" rx="110" ry="22" fill="url(#bottomShadow)" />
+
+  <!-- Fluffy Body Base (Drop/Sprout Shape) -->
+  <g id="mascotBody" filter="url(#fuzzyGlow)">
+    <!-- Outer neon rim fuzz silhouette -->
+    <path d="M 250,55 
+             C 285,110 395,175 405,275 
+             C 415,370 335,435 250,435 
+             C 165,435 85,370 95,275 
+             C 105,175 215,110 250,55 Z" 
+          fill="#c084fc" opacity="0.4" transform="scale(1.03) translate(-7, -8)"/>
+
+    <!-- Main Sprout Body -->
+    <path d="M 250,60 
+             C 285,115 390,180 400,275 
+             C 410,365 335,430 250,430 
+             C 165,430 90,365 100,275 
+             C 110,180 215,115 250,60 Z" 
+          fill="url(#rimGlow)" stroke="#9333ea" stroke-width="2.5" stroke-opacity="0.7"/>
+
+    <!-- Subtle fur texture dots / spikes -->
+    <circle cx="380" cy="220" r="4" fill="#d946ef" opacity="0.6"/>
+    <circle cx="395" cy="270" r="5" fill="#c084fc" opacity="0.7"/>
+    <circle cx="385" cy="320" r="4" fill="#a855f7" opacity="0.6"/>
+    <circle cx="360" cy="370" r="5" fill="#818cf8" opacity="0.5"/>
+    <circle cx="115" cy="230" r="4" fill="#a855f7" opacity="0.4"/>
+    <circle cx="105" cy="280" r="4" fill="#9333ea" opacity="0.4"/>
+    <circle cx="250" cy="55" r="5" fill="#e879f9" opacity="0.8"/>
+  </g>
+
+  <!-- Mascot Big Iconic Oval White Eyes -->
+  <g id="mascotEyes">
+    <!-- Left Eye -->
+    <g transform="translate(195, 265)">
+      <!-- Eye White Oval -->
+      <ellipse cx="0" cy="0" rx="42" ry="58" fill="url(#eyeGloss)" stroke="#ffffff" stroke-width="1.5"/>
+      <!-- Left Pupil / Shine -->
+      <ellipse cx="-4" cy="-3" rx="15" ry="22" fill="url(#pupilGrad)"/>
+      <!-- Highlights in pupil -->
+      <circle cx="-9" cy="-11" r="5" fill="#ffffff"/>
+      <circle cx="0" cy="4" r="2.5" fill="#ffffff" opacity="0.8"/>
+      <!-- Eyelash / rim shine -->
+      <path d="M -25,-35 Q 0,-48 25,-35" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.4"/>
+    </g>
+
+    <!-- Right Eye -->
+    <g transform="translate(305, 265)">
+      <!-- Eye White Oval -->
+      <ellipse cx="0" cy="0" rx="42" ry="58" fill="url(#eyeGloss)" stroke="#ffffff" stroke-width="1.5"/>
+      <!-- Right Pupil / Shine -->
+      <ellipse cx="-4" cy="-3" rx="15" ry="22" fill="url(#pupilGrad)"/>
+      <!-- Highlights in pupil -->
+      <circle cx="-9" cy="-11" r="5" fill="#ffffff"/>
+      <circle cx="0" cy="4" r="2.5" fill="#ffffff" opacity="0.8"/>
+      <!-- Eyelash / rim shine -->
+      <path d="M -25,-35 Q 0,-48 25,-35" stroke="#ffffff" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.4"/>
+    </g>
+  </g>
+
+  <!-- Cute Smile Mouth -->
+  <path d="M 238,340 Q 250,352 262,340" stroke="#4a425f" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.9"/>
+  <!-- Rosy cheeks glow -->
+  <circle cx="160" cy="325" r="16" fill="#ec4899" opacity="0.15" filter="url(#fuzzyGlow)"/>
+  <circle cx="340" cy="325" r="16" fill="#ec4899" opacity="0.15" filter="url(#fuzzyGlow)"/>
+</svg>
